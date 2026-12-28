@@ -1,10 +1,13 @@
 (function () {
   "use strict";
   const D = window.DATA || {};
-  const tiers = D.tiers || [], questions = D.questions || [], experiments = D.experiments || [], papers = D.papers || [];
+  const tiers = D.tiers || [], questions = D.questions || [], allExperiments = D.experiments || [], papers = D.papers || [], plan = D.plan || null, lessons = D.lessons || [];
+  // 옛 기록(일 쪽에서 가져온 줄)과 지금 계획의 실험을 가른다
+  const isArchive = (e) => e.where === "일 (API 파이프라인)";
+  const experiments = allExperiments.filter((e) => !isArchive(e)), archive = allExperiments.filter(isArchive);
   const tierLevel = Object.fromEntries(tiers.map((t) => [t.id, t.level]));
   const SVGNS = "http://www.w3.org/2000/svg";
-  const state = { tab: "questions", topic: null, host: null, kind: null, dist: null, text: "" };
+  const state = { tab: "now", topic: null, host: null, kind: null, where: null, dist: null, text: "" };
   const isRead = (p) => p.tier !== "제목만";
   const hostOf = (p) => { try { return new URL(p.url).host.replace(/^www\./, ""); } catch (e) { return "기타"; } };
 
@@ -200,8 +203,53 @@
     body.append(metaList([["종류", e.kind], ["어디서", e.where], ["바꾼 것 하나", e.changed], ["고정한 것", e.fixed], ["믿기 어려운 점", e.limits], ["돌리기 전 예측", e.predicted], ["누가 판정했나", e.judge], ["모델", e.model], ["데이터와 설정", e.data], ["닿는 질문", questionLinks(e.questions)]]));
     return el("details", { class: "row", id: "row-" + e.id }, sum, body);
   }
+  const tabOf = (id) => { const e = allExperiments.find((x) => x.id === id); return e ? (isArchive(e) ? "archive" : "experiments") : "papers"; };
+  function jump(id) { go(tabOf(id)); const r = document.getElementById("row-" + id); if (r) { r.open = true; r.scrollIntoView({ block: "center" }); } }
+
+  // 첫 화면: 목표, 고정된 조건, 계획의 단계, 지금까지 확실한 것, 정해야 하는 것
+  const STATUS = { done: "끝남", doing: "하는 중", next: "다음", wait: "대기", drop: "안 함" };
+  function stepRow(st) {
+    const sum = el("summary", {},
+      el("span", { class: "stepn", text: String(st.n) }),
+      el("span", {}, el("div", { class: "ttl", text: st.title }), el("div", { class: "one", text: st.result || st.decides })),
+      el("span", { class: "status s-" + st.status, text: STATUS[st.status] || st.status }));
+    const body = el("div", { class: "body" });
+    const exl = el("span");
+    (st.experiments || []).forEach((id) => { const e = allExperiments.find((x) => x.id === id); if (!e) return; const b = el("button", { class: "qlink", type: "button", text: e.title }); b.addEventListener("click", () => jump(id)); exl.append(b); });
+    body.append(metaList([["정하려는 것", st.decides], ["견주는 것", st.compare], ["자료", st.data], ["사람이 읽는 것", st.human], ["결과에 따라", st.then], ["나온 것", st.result], ["딸린 실험", exl.childNodes.length ? exl : null]]));
+    return el("details", { class: "row step st-" + st.status, id: "step-" + st.id }, sum, body);
+  }
+  function renderNow() {
+    const v = document.getElementById("view-now");
+    if (!plan) { v.replaceChildren(el("div", { class: "empty", text: "계획이 아직 없다" })); return; }
+    const kids = [];
+    kids.push(el("div", { class: "nowcard" }, el("div", { class: "lab", text: "지금" }), el("div", { class: "big", text: plan.now }), plan.updated ? el("div", { class: "note", text: plan.updated + "에 고침" }) : null));
+    const two = el("div", { class: "two" });
+    two.append(el("div", { class: "panel" }, el("h2", { text: "목표" }), el("p", { text: plan.goal }), el("h2", { text: "넘어야 할 선" }), el("p", { text: plan.line })));
+    two.append(el("div", { class: "panel" }, el("h2", { text: "바뀌지 않는 조건" }), el("ul", {}, ...(plan.fixed || []).map((t) => el("li", { text: t })))));
+    kids.push(two);
+    const done = plan.steps.filter((x) => x.status === "done").length;
+    kids.push(el("h2", { class: "sec", text: `계획 (${plan.steps.length}단계 가운데 ${done}단계 끝남)` }));
+    const bar = el("div", { class: "progress", role: "img", "aria-label": `${plan.steps.length}단계 가운데 ${done}단계 끝남` });
+    plan.steps.forEach((st) => { const i = el("i", { class: "s-" + st.status, title: `${st.n}. ${st.title} — ${STATUS[st.status]}` }); bar.append(i); });
+    kids.push(bar, ...plan.steps.map(stepRow));
+    if ((plan.facts || []).length) {
+      kids.push(el("h2", { class: "sec", text: "지금까지 확실한 것" }));
+      const g = el("div", { class: "facts" });
+      plan.facts.forEach((f) => {
+        const c = el("div", { class: "fact" }, el("div", { class: "num", text: f.num }), el("div", { class: "txt", text: f.text }), el("div", { class: "src" }, f.tier ? tierChip(f.tier) : null));
+        if (f.ref) { c.classList.add("click"); c.setAttribute("tabindex", "0"); c.addEventListener("click", () => jump(f.ref)); }
+        g.append(c);
+      });
+      kids.push(g);
+    }
+    if ((plan.open || []).length) kids.push(el("h2", { class: "sec", text: "정해야 하는 것" }), el("ul", { class: "openlist" }, ...plan.open.map((t) => el("li", { text: t }))));
+    if ((plan.dropped || []).length) kids.push(el("details", { class: "tv" }, el("summary", { text: `하지 않기로 한 실험 ${plan.dropped.length}개` }), el("ul", { class: "openlist" }, ...plan.dropped.map((t) => el("li", { text: t })))));
+    v.replaceChildren(...kids);
+  }
+
   function questionRow(q) {
-    const ex = experiments.filter((e) => (e.questions || []).includes(q.id));
+    const ex = allExperiments.filter((e) => (e.questions || []).includes(q.id));
     const pa = papers.filter((p) => (p.questions || []).includes(q.id));
     const sum = el("summary", {},
       el("span", {}, el("div", { class: "ttl", text: q.q }), el("div", { class: "one", text: q.answer })),
@@ -209,7 +257,7 @@
     const body = el("div", { class: "body" });
     const link = (id, label) => {
       const b = el("button", { class: "qlink", type: "button", text: label });
-      b.addEventListener("click", () => { go(id.startsWith("e") ? "experiments" : "papers"); const r = document.getElementById("row-" + id); if (r) { r.open = true; r.scrollIntoView({ block: "center" }); } });
+      b.addEventListener("click", () => { go(tabOf(id)); const r = document.getElementById("row-" + id); if (r) { r.open = true; r.scrollIntoView({ block: "center" }); } });
       return el("div", {}, b);
     };
     if (ex.length) body.append(el("div", { class: "topic", text: "직접 잰 것" }), ...ex.map((e) => link(e.id, e.title + " — " + e.result)));
@@ -253,9 +301,9 @@
   function renderFilters() {
     const box = document.getElementById("filters");
     box.replaceChildren();
-    box.hidden = state.tab === "questions";
+    box.hidden = state.tab !== "papers" && state.tab !== "archive";
     if (box.hidden) return;
-    const src = state.tab === "papers" ? papers : experiments;
+    const src = state.tab === "papers" ? papers : archive;
     const topics = [...new Set(src.flatMap((x) => x.topics || []))];
     box.append(el("span", { class: "flab", text: "갈래" }));
     [null, ...topics].forEach((t) => {
@@ -263,29 +311,20 @@
       b.addEventListener("click", () => { state.topic = t; render(); });
       box.append(b);
     });
-    if (state.tab === "experiments") {
-      const sin = el("input", { class: "search", type: "search", placeholder: "제목, 결론, 바꾼 것에서 찾기", "aria-label": "실험 찾기" });
+    if (state.tab === "archive") {
+      const sin = el("input", { class: "search", type: "search", placeholder: "제목, 결론, 바꾼 것에서 찾기", "aria-label": "옛 기록 찾기" });
       sin.value = state.text;
       sin.addEventListener("input", () => { state.text = sin.value; renderLists(); });
       box.prepend(sin);
       const counts = {};
-      experiments.forEach((e) => { if (e.kind) counts[e.kind] = (counts[e.kind] || 0) + 1; });
+      archive.forEach((e) => { if (e.kind) counts[e.kind] = (counts[e.kind] || 0) + 1; });
       const row = el("div", { class: "frow" }, el("span", { class: "flab", text: "종류" }));
-      [[null, experiments.length], ...Object.entries(counts)].forEach(([v, n]) => {
+      [[null, archive.length], ...Object.entries(counts).sort((a, b) => b[1] - a[1])].forEach(([v, n]) => {
         const b = el("button", { class: "chipbtn", type: "button", "aria-pressed": String(state.kind === v), text: `${v || "전체"} (${n})` });
         b.addEventListener("click", () => { state.kind = v; render(); });
         row.append(b);
       });
       box.append(row);
-      const wc = {};
-      experiments.forEach((e) => { if (e.where) wc[e.where] = (wc[e.where] || 0) + 1; });
-      const wrow = el("div", { class: "frow" }, el("span", { class: "flab", text: "어디서" }));
-      [[null, experiments.length], ...Object.entries(wc)].forEach(([v, n]) => {
-        const b = el("button", { class: "chipbtn", type: "button", "aria-pressed": String(state.where === v), text: `${v || "전체"} (${n})` });
-        b.addEventListener("click", () => { state.where = v; render(); });
-        wrow.append(b);
-      });
-      box.append(wrow);
     }
     if (state.tab !== "papers") return;
     // 종류, 올라온 곳, 타겟과의 거리로 거르기. 많은 쪽이 앞에 온다
@@ -320,10 +359,16 @@
     const keep = (x) => !state.topic || (x.topics || []).includes(state.topic);
     const vq = document.getElementById("view-questions"), ve = document.getElementById("view-experiments"), vp = document.getElementById("view-papers");
     vq.replaceChildren(...orderQuestions(questions.slice()).map(questionRow));
+    renderNow();
+    const byDate = (a, b) => (b.date || "").localeCompare(a.date || "");
+    ve.replaceChildren(...(experiments.length ? experiments.slice().sort(byDate).map(experimentRow) : [el("div", { class: "empty", text: "아직 돌린 실험이 없다" })]));
     const ew = state.text.toLowerCase().split(/\s+/).filter(Boolean);
     const ehit = (e) => { const t = [e.title, e.result, e.changed, e.fixed, e.limits, e.judge, e.data, (e.topics || []).join(" ")].join(" ").toLowerCase(); return ew.every((w) => t.includes(w)); };
-    const ex = experiments.filter((e) => keep(e) && (!state.kind || e.kind === state.kind) && (!state.where || e.where === state.where) && ehit(e)).slice().sort((a, b) => b.date.localeCompare(a.date));
-    ve.replaceChildren(el("div", { class: "count", text: `${experiments.length}개 가운데 ${ex.length}개` }), ...(ex.length ? ex.map(experimentRow) : [el("div", { class: "empty", text: "이 갈래의 실험이 아직 없다" })]));
+    const ar = archive.filter((e) => keep(e) && (!state.kind || e.kind === state.kind) && ehit(e)).slice().sort(byDate);
+    const va = document.getElementById("view-archive");
+    const digest = lessons.length ? el("div", { class: "panel digest" }, el("h2", { text: "옛 기록에서 되풀이해 나온 것" }), el("table", { class: "ltbl" }, ...lessons.map((l) => el("tr", {}, el("th", { text: l.topic }), el("td", { text: l.text })))), el("div", { class: "note", text: "예전 API 파이프라인 실험의 기록이다. 대부분 요약으로 읽은 것이고 원문과 대조한 것은 근거 3으로 표시돼 있다." })) : null;
+    va.replaceChildren(...[digest, el("div", { class: "count", text: `${archive.length}개 가운데 ${ar.length}개` }), ...(ar.length ? ar.slice(0, state.text || state.kind || state.topic ? 400 : 40).map(experimentRow) : [el("div", { class: "empty", text: "맞는 기록이 없다" })])].filter(Boolean));
+    if (!(state.text || state.kind || state.topic) && ar.length > 40) va.append(el("div", { class: "count", text: `가장 새 40개만 보인다. 찾기 칸이나 종류를 고르면 전부 나온다.` }));
     const words = state.text.toLowerCase().split(/\s+/).filter(Boolean);
     const hit = (p) => { const t = [p.title, p.url, p.one, p.id, p.kind, p.distance, (p.topics || []).join(" ")].join(" ").toLowerCase(); return words.every((w) => t.includes(w)); };
     const pa = papers.filter((p) => keep(p) && (!state.host || hostOf(p) === state.host) && (!state.kind || p.kind === state.kind) && (!state.dist || p.distance === state.dist) && hit(p)).sort((a, b) => b.date.localeCompare(a.date));
@@ -337,17 +382,15 @@
     render();
   }
 
-  const read = papers.filter(isRead).length;
-  document.getElementById("tiles").append(
-    ...[[questions.length, "질문"], [experiments.length, "직접 돌린 실험"], [papers.length, "모은 출처"], [papers.filter((p) => (tierLevel[p.tier] || 9) <= 3).length, "수치를 원문과 대조한 출처"]].map(([n, l]) => el("div", { class: "tile" }, el("div", { class: "num", text: String(n) }), el("div", { class: "lab", text: l }))));
+  const TABS = [["now", "지금", null], ["experiments", "실험", experiments.length], ["questions", "질문", questions.length], ["papers", "출처", papers.length], ["archive", "옛 기록", archive.length]];
   document.getElementById("tabs").append(
-    ...[["questions", "질문"], ["experiments", "실험"], ["papers", "출처"]].map(([id, label]) => {
-      const b = el("button", { type: "button", role: "tab", "data-tab": id, "aria-selected": "false", text: label });
-      b.addEventListener("click", () => go(id));
+    ...TABS.map(([id, label, n]) => {
+      const b = el("button", { type: "button", role: "tab", "data-tab": id, "aria-selected": "false" }, label, n === null ? null : el("span", { class: "n", text: String(n) }));
+      b.addEventListener("click", () => { go(id); history.replaceState(null, "", "#" + id); });
       return b;
     }));
   document.getElementById("tier-legend").append(...tiers.map((t) => el("div", {}, el("b", { text: `근거 ${t.level} ${t.id}` }), " — " + t.desc)));
-  go(location.hash === "#papers" ? "papers" : location.hash === "#experiments" ? "experiments" : "questions");
+  go(TABS.some((t) => "#" + t[0] === location.hash) ? location.hash.slice(1) : "now");
   // 주소에 ?open 을 붙이면 모든 줄을 편 채로 연다 (인쇄하거나 한 번에 훑을 때)
   if (location.search.includes("open")) for (const d of document.querySelectorAll("details.row")) d.open = true;
 })();
