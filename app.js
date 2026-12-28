@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   const D = window.DATA || {};
-  const tiers = D.tiers || [], questions = D.questions || [], allExperiments = D.experiments || [], papers = D.papers || [], plan = D.plan || null, lessons = D.lessons || [];
+  const tiers = D.tiers || [], questions = D.questions || [], allExperiments = D.experiments || [], papers = D.papers || [], plan = D.plan || null, lessons = D.lessons || [], digest = D.digest || null;
   // 옛 기록(일 쪽에서 가져온 줄)과 지금 계획의 실험을 가른다
   const isArchive = (e) => e.where === "일 (API 파이프라인)";
   const experiments = allExperiments.filter((e) => !isArchive(e)), archive = allExperiments.filter(isArchive);
@@ -360,6 +360,7 @@
     const vq = document.getElementById("view-questions"), ve = document.getElementById("view-experiments"), vp = document.getElementById("view-papers");
     vq.replaceChildren(...orderQuestions(questions.slice()).map(questionRow));
     renderNow();
+    renderDigest();
     const byDate = (a, b) => (b.date || "").localeCompare(a.date || "");
     ve.replaceChildren(...(experiments.length ? experiments.slice().sort(byDate).map(experimentRow) : [el("div", { class: "empty", text: "아직 돌린 실험이 없다" })]));
     const ew = state.text.toLowerCase().split(/\s+/).filter(Boolean);
@@ -374,6 +375,28 @@
     const pa = papers.filter((p) => keep(p) && (!state.host || hostOf(p) === state.host) && (!state.kind || p.kind === state.kind) && (!state.dist || p.distance === state.dist) && hit(p)).sort((a, b) => b.date.localeCompare(a.date));
     vp.replaceChildren(timeline(pa.length ? pa : papers), el("div", { class: "count", text: `${papers.length}개 가운데 ${pa.length}개` }), ...pa.map(paperRow));
   }
+  // 정리 탭: 조사한 것을 네 관점으로. 관점마다 결론 세 줄, 좋았던 것, 안 좋았던 것, 못 찾은 것
+  function digestRow(r, kind) {
+    const sum = el("summary", {},
+      el("span", { class: "mark-" + kind, text: kind === "good" ? "좋았다" : "안 좋았다" }),
+      el("span", {}, el("div", { class: "ttl", text: r.what }), el("div", { class: "head" }, el("b", { text: r.num }))),
+      tierChip(r.tier));
+    const body = el("div", { class: "body" });
+    if (r.bars) body.append(findingNode({ what: r.who, viz: "bars", unit: r.bars.unit, items: r.bars.items }));
+    body.append(metaList([["누가 쟀나", r.who], ["믿기 어려운 점", r.limits], ["원문", r.url ? el("a", { href: r.url, target: "_blank", rel: "noopener", text: r.url }) : null]]));
+    return el("details", { class: "row drow " + kind }, sum, body);
+  }
+  function renderDigest() {
+    const v = document.getElementById("view-digest");
+    if (!digest) { v.replaceChildren(el("div", { class: "empty", text: "아직 정리한 것이 없다" })); return; }
+    const jumpTo = el("div", { class: "djump" }, ...digest.sections.map((s) => { const b = el("button", { class: "chipbtn", type: "button", text: s.title }); b.addEventListener("click", () => document.getElementById("dsec-" + s.id).scrollIntoView({ block: "start" })); return b; }));
+    v.replaceChildren(el("div", { class: "panel" }, el("p", { text: digest.note }), jumpTo), ...digest.sections.map((s) =>
+      el("section", { class: "dsec", id: "dsec-" + s.id },
+        el("div", { class: "panel" }, el("h2", { class: "dtitle", text: s.title }), el("ol", { class: "done" }, ...s.one.map((t) => el("li", { text: t }))), el("div", { class: "note", text: "계획에 닿는 곳: " + s.plan })),
+        el("h3", { class: "dh", text: `하면 좋았다고 적힌 것 ${s.good.length}` }), ...s.good.map((r) => digestRow(r, "good")),
+        el("h3", { class: "dh", text: `안 좋았다고 적힌 것 ${s.bad.length}` }), ...s.bad.map((r) => digestRow(r, "bad")),
+        el("details", { class: "tv" }, el("summary", { text: `못 찾은 것 ${s.missing.length}` }), el("ul", { class: "openlist" }, ...s.missing.map((t) => el("li", { text: t })))))));
+  }
   function go(tab) {
     if (state.tab !== tab) { state.topic = null; state.host = null; state.kind = null; state.where = null; state.dist = null; state.text = ""; }
     state.tab = tab;
@@ -382,7 +405,7 @@
     render();
   }
 
-  const TABS = [["now", "지금", null], ["experiments", "실험", experiments.length], ["questions", "질문", questions.length], ["papers", "출처", papers.length], ["archive", "옛 기록", archive.length]];
+  const TABS = [["now", "지금", null], ["digest", "정리", null], ["experiments", "실험", experiments.length], ["questions", "질문", questions.length], ["papers", "출처", papers.length], ["archive", "옛 기록", archive.length]];
   document.getElementById("tabs").append(
     ...TABS.map(([id, label, n]) => {
       const b = el("button", { type: "button", role: "tab", "data-tab": id, "aria-selected": "false" }, label, n === null ? null : el("span", { class: "n", text: String(n) }));
