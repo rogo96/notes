@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   const D = window.DATA || {};
-  const tiers = D.tiers || [], questions = D.questions || [], allExperiments = D.experiments || [], papers = D.papers || [], plan = D.plan || null, lessons = D.lessons || [], digest = D.digest || null;
+  const tiers = D.tiers || [], questions = D.questions || [], allExperiments = D.experiments || [], papers = D.papers || [], plan = D.plan || null, lessons = D.lessons || [], digest = D.digest || null, models = D.models || null;
   // 옛 기록(일 쪽에서 가져온 줄)과 지금 계획의 실험을 가른다
   const isArchive = (e) => e.where === "일 (API 파이프라인)";
   const experiments = allExperiments.filter((e) => !isArchive(e)), archive = allExperiments.filter(isArchive);
@@ -361,6 +361,7 @@
     vq.replaceChildren(...orderQuestions(questions.slice()).map(questionRow));
     renderNow();
     renderDigest();
+    renderModels();
     const byDate = (a, b) => (b.date || "").localeCompare(a.date || "");
     ve.replaceChildren(...(experiments.length ? experiments.slice().sort(byDate).map(experimentRow) : [el("div", { class: "empty", text: "아직 돌린 실험이 없다" })]));
     const ew = state.text.toLowerCase().split(/\s+/).filter(Boolean);
@@ -397,6 +398,39 @@
         el("h3", { class: "dh", text: `안 좋았다고 적힌 것 ${s.bad.length}` }), ...s.bad.map((r) => digestRow(r, "bad")),
         el("details", { class: "tv" }, el("summary", { text: `못 찾은 것 ${s.missing.length}` }), el("ul", { class: "openlist" }, ...s.missing.map((t) => el("li", { text: t })))))));
   }
+  // 모델 탭: 공개 모델을 나온 때나 크기 순으로. 크기 막대는 log 눈금
+  function renderModels() {
+    const v = document.getElementById("view-models");
+    if (!models) { v.replaceChildren(el("div", { class: "empty", text: "아직 모은 모델이 없다" })); return; }
+    const ms = state.msort || "date", mk = state.mkind || null, mc = !!state.mcom;
+    let rows = models.rows.filter((r) => (!mk || r.kind === mk) && (!mc || r.commercial === "됨"));
+    rows = rows.slice().sort(ms === "size" ? (a, b) => b.size - a.size : ms === "enko" ? (a, b) => (b.enko ?? -1) - (a.enko ?? -1) : (a, b) => b.date.localeCompare(a.date));
+    const btn = (label, on, fn) => { const b = el("button", { class: "chipbtn", type: "button", "aria-pressed": String(on), text: label }); b.addEventListener("click", () => { fn(); renderModels(); }); return b; };
+    const bar = el("div", { class: "frow mctl" },
+      el("span", { class: "flab", text: "순서" }), btn("나온 때", ms === "date", () => (state.msort = "date")), btn("크기", ms === "size", () => (state.msort = "size")), btn("영→한 점수", ms === "enko", () => (state.msort = "enko")),
+      el("span", { class: "flab", text: "종류" }), btn("전체", !mk, () => (state.mkind = null)), btn("범용", mk === "범용", () => (state.mkind = "범용")), btn("번역 전용", mk === "번역 전용", () => (state.mkind = "번역 전용")),
+      btn("상업 사용 되는 것만", mc, () => (state.mcom = !mc)));
+    const w = (x) => Math.max(3, Math.round(100 * Math.log10(x / 1.5) / Math.log10(800 / 1.5)));
+    const head = el("tr", {}, ...["나온 때", "모델", "크기", "라이선스", "영→한 (대회)", "어디에 올라가나", "우리 대사 667개"].map((t) => el("th", { text: t })));
+    const tr = (r) => {
+      const o = r.ours || {};
+      const ours = o.state === "돌림" ? el("td", {}, el("b", { text: `길이 초과 ${o.over}%` }), ` · 존댓말 ${o.polite}%`, o.note ? el("div", { class: "mnote", text: o.note }) : null)
+        : el("td", { class: "mdim" }, o.state || "안 돌림", o.note ? el("div", { class: "mnote", text: o.note }) : null);
+      const fill = el("i"); fill.style.width = w(r.size) + "%";
+      return el("tr", { class: r.commercial === "안 됨" ? "mno" : "" },
+        el("td", { class: "mdate", text: r.date }),
+        el("td", { class: "mname" }, el("b", { text: r.name }), r.kind === "번역 전용" ? el("span", { class: "mkind t", text: "번역 전용" }) : null, r.note ? el("div", { class: "mnote", text: r.note }) : null),
+        el("td", { class: "msize" }, el("span", { class: "mbar" }, fill), el("span", { text: (r.size >= 100 ? Math.round(r.size) : r.size) + "B" }), r.sizeNote ? el("div", { class: "mnote", text: r.sizeNote }) : null),
+        el("td", {}, el("span", { class: "mcom c-" + (r.commercial === "됨" ? "ok" : r.commercial === "조건" ? "cond" : "no"), text: r.commercial === "됨" ? "상업 됨" : r.commercial === "조건" ? "조건 있음" : "상업 안 됨" }), el("div", { class: "mnote", text: r.license })),
+        el("td", { class: "mnum", text: r.enko == null ? "–" : String(r.enko) }),
+        el("td", { text: r.fit }), ours);
+    };
+    const refs = (models.refs || []).map((x) => `${x.name} ${x.enko}`).join(", ");
+    v.replaceChildren(
+      el("div", { class: "panel" }, el("p", { text: models.note }), el("div", { class: "note", text: `견줄 값: ${refs}. 지금 API 번역은 우리 대사에서 길이 초과 ${models.baseline.over}%, 존댓말 ${models.baseline.polite}%. ${models.updated}에 고침.` })),
+      bar, el("div", { class: "count", text: `${models.rows.length}개 가운데 ${rows.length}개` }),
+      el("div", { class: "mwrap" }, el("table", { class: "mtbl" }, el("thead", {}, head), el("tbody", {}, ...rows.map(tr)))));
+  }
   function go(tab) {
     if (state.tab !== tab) { state.topic = null; state.host = null; state.kind = null; state.where = null; state.dist = null; state.text = ""; }
     state.tab = tab;
@@ -405,7 +439,7 @@
     render();
   }
 
-  const TABS = [["now", "지금", null], ["digest", "정리", null], ["experiments", "실험", experiments.length], ["questions", "질문", questions.length], ["papers", "출처", papers.length], ["archive", "옛 기록", archive.length]];
+  const TABS = [["now", "지금", null], ["digest", "정리", null], ["models", "모델", models ? models.rows.length : 0], ["experiments", "실험", experiments.length], ["questions", "질문", questions.length], ["papers", "출처", papers.length], ["archive", "옛 기록", archive.length]];
   document.getElementById("tabs").append(
     ...TABS.map(([id, label, n]) => {
       const b = el("button", { type: "button", role: "tab", "data-tab": id, "aria-selected": "false" }, label, n === null ? null : el("span", { class: "n", text: String(n) }));

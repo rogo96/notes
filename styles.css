@@ -215,3 +215,25 @@ video { max-width: 100%; border-radius: 8px; margin-top: 8px; }
 .mark-bad { color: #b3402e; }
 @media (prefers-color-scheme: dark) { .mark-good { color: #5fcf92; } .mark-bad { color: #f08a78; } }
 .drow .head b { font-weight: 600; }
+
+/* 모델 탭 */
+.mctl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 12px 0 4px; }
+.mctl .flab { margin-left: 8px; }
+.mwrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-1); box-shadow: var(--shadow); }
+.mtbl { border-collapse: collapse; width: 100%; min-width: 880px; font-size: 13.5px; }
+.mtbl .mname { min-width: 190px; } .mtbl .mname .mkind { margin-left: 6px; font-size: 11px; }
+.mtbl td:last-child { min-width: 170px; }
+.mtbl th { text-align: left; font-size: 12px; font-weight: 600; color: var(--text-secondary); padding: 9px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.mtbl td { padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.mtbl tr:last-child td { border-bottom: 0; }
+.mtbl .mdate { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-secondary); }
+.mtbl .mnum { font-variant-numeric: tabular-nums; font-weight: 650; }
+.mtbl .mnote { font-size: 12px; color: var(--text-secondary); margin-top: 2px; line-height: 1.35; }
+.mtbl .mdim { color: var(--text-secondary); }
+.mtbl tr.mno td { opacity: .6; }
+.msize { white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 130px; }
+.mbar { display: inline-block; width: 64px; height: 8px; border-radius: 4px; background: var(--neutral); margin-right: 8px; vertical-align: middle; overflow: hidden; }
+.mbar i { display: block; height: 100%; border-radius: 4px; background: var(--series-1); }
+.mkind, .mcom { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); white-space: nowrap; }
+.mkind.t { border-color: var(--series-1); }
+.mcom.c-ok::before { content: "✓ "; } .mcom.c-cond::before { content: "△ "; } .mcom.c-no::before { content: "✕ "; }
