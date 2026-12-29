@@ -7,7 +7,7 @@
 | 무엇 | 파일 | 꼭 있어야 하는 칸 |
 |---|---|---|
 | 질문 | `data/questions.js` | `id`, `q`, `answer`, `state` |
-| 실험 | `data/experiments.js` | `id`, `date`, `title`, `kind`(prompt / 학습 / 잣대), `changed`(바꾼 것 하나), `predicted`, `judge`(누가 판정했나), `result`, `tier`, `questions`, `topics`, `findings`, `media` |
+| 실험 | `data/experiments.js` | `id`, `date`, `title`, `kind`(prompt / 학습 / metric), `changed`(바꾼 것 하나), `predicted`, `judge`(누가 판정했나), `result`, `tier`, `questions`, `topics`, `findings`, `media` |
 | 출처 (논문, 모델 카드, 저장소, 회사 글) | `data/papers.js` | `id`, `title`, `date`, `url`, `one`, `tier`, `topics`, `questions`, `findings` |
 | 근거 등급 | `data/tiers.js` | `id`, `level`, `desc` |
 
@@ -32,7 +32,7 @@
 ## 첫 화면과 옛 기록 (2026-12-28에 바꿈)
 
 - 탭은 여섯이다: 지금 / 정리 / 실험 / 질문 / 출처 / 옛 기록.
-- 정리 탭은 `data/digest.js` 하나로 그린다. 조사한 것을 네 관점(잣대, 학습 방법, 모델, 데이터)으로 모은 것이고 관점마다 결론 세 줄, 좋았다고 적힌 것, 안 좋았다고 적힌 것, 못 찾은 것이 있다. 이 파일은 손으로 고치지 않는다. 줄을 더할 때는 이 저장소 밖에 있는 만드는 스크립트의 줄을 고치고 다시 돌린다. 스크립트가 받은 원문에서 그 줄의 수치를 다시 찾으면 근거 3, 못 찾으면 근거 5가 된다.
+- 정리 탭은 `data/digest.js` 하나로 그린다. 조사한 것을 네 관점(metric, 학습 방법, 모델, 데이터)으로 모은 것이고 관점마다 결론 세 줄, 좋았다고 적힌 것, 안 좋았다고 적힌 것, 못 찾은 것이 있다. 이 파일은 손으로 고치지 않는다. 줄을 더할 때는 이 저장소 밖에 있는 만드는 스크립트의 줄을 고치고 다시 돌린다. 스크립트가 받은 원문에서 그 줄의 수치를 다시 찾으면 근거 3, 못 찾으면 근거 5가 된다.
 - 첫 화면은 `data/plan.js` 하나로 그린다. 단계가 끝나면 그 단계의 `status`를 `done`으로 바꾸고 `result`에 나온 것을 한 줄로 적는다. `now`(지금 하는 것 한 줄)와 `updated`도 같이 고친다. status는 `done` `doing` `next` `wait` 가운데 하나다.
 - 실험 탭에는 지금 계획의 실험만 나온다. `where`가 "일 (API 파이프라인)"인 줄은 옛 기록 탭으로 간다. 옛 기록은 가장 새 40개만 보이고, 찾기 칸이나 종류를 고르면 전부 나온다.
 - 실험 줄은 실행마다가 아니라 결정마다 하나다. 사람이 고른 결과에는 몇 쌍을 봤는지와, 글과 영상만 본 판정인지 음성까지 들은 판정인지를 `judge`에 적는다.
