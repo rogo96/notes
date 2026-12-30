@@ -228,6 +228,23 @@
     two.append(el("div", { class: "panel" }, el("h2", { text: "목표" }), el("p", { text: plan.goal }), el("h2", { text: "넘어야 할 선" }), el("p", { text: plan.line })));
     two.append(el("div", { class: "panel" }, el("h2", { text: "바뀌지 않는 조건" }), el("ul", {}, ...(plan.fixed || []).map((t) => el("li", { text: t })))));
     kids.push(two);
+    if (D.datasetCoverage?.plots.length) {
+      const { asOf, plots } = D.datasetCoverage;
+      const date = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium" }).format(new Date(asOf));
+      const section = el("section", { "aria-labelledby": "dataset-coverage-title" },
+        el("h2", { id: "dataset-coverage-title", class: "sec", text: "언어별 데이터 수집" }),
+        el("p", { class: "note", text: `${date} 집계 · 개인 비상업 연구·비교용` }),
+        el("div", { class: "panel" }, el("h2", { text: "수집 계획" }),
+          el("ul", {},
+            el("li", { text: "다국어 자료 100만 쌍을 목표로 수집하고, 실제 더빙 대사와 양쪽 발화 시각이 있는 자료부터 확보한다." }),
+            el("li", { text: "한국어·일본어처럼 영어 이외의 원어 방향과 더빙 자료가 적은 언어를 우선 보강한다. 강연 자막은 병렬로 수집한다." }),
+            el("li", { text: "짧은 반응, 끼어들기, 대사가 합쳐지거나 나뉜 장면을 시청 검수한다. 자막 표시 시각과 실제 발화 시각을 따로 기록한다." }))));
+      for (const plot of plots) {
+        section.append(el("details", { class: "row", open: plot.items.length <= 3 },
+          el("summary", { text: plot.what }), findingNode(plot)));
+      }
+      kids.push(section);
+    }
     const done = plan.steps.filter((x) => x.status === "done").length;
     kids.push(el("h2", { class: "sec", text: `계획 (${plan.steps.length}단계 가운데 ${done}단계 끝남)` }));
     const bar = el("div", { class: "progress", role: "img", "aria-label": `${plan.steps.length}단계 가운데 ${done}단계 끝남` });
