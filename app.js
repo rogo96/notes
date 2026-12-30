@@ -70,6 +70,17 @@
     return wrap;
   }
 
+  function datasetBars(plot) {
+    const max = Math.max(...plot.items.map((item) => item.value));
+    const rows = plot.items.map((item) => el("li", { class: "dataset-bar-row" },
+      el("span", { text: item.label }),
+      el("span", { class: "dataset-bar-track", "aria-hidden": "true" },
+        el("span", { class: "dataset-bar-fill", style: `width:${item.value / max * 100}%` })),
+      el("span", { class: "dataset-bar-value", text: item.note || fmt(item.value) })));
+    return el("div", { class: "body" }, el("ul", { class: "dataset-bars", "aria-label": plot.what }, ...rows),
+      el("div", { class: "legend", text: "단위: " + plot.unit }));
+  }
+
   // 승률: 0~1 사이의 자리, 0.5(비김)에 기준선
   function vizRate(f) {
     const W = 560, x0 = 8, plot = 400, y = 22, bh = 12;
@@ -240,8 +251,8 @@
             el("li", { text: "한국어·일본어처럼 영어 이외의 원어 방향과 더빙 자료가 적은 언어를 우선 보강한다. 강연 자막은 병렬로 수집한다." }),
             el("li", { text: "짧은 반응, 끼어들기, 대사가 합쳐지거나 나뉜 장면을 시청 검수한다. 자막 표시 시각과 실제 발화 시각을 따로 기록한다." }))));
       for (const plot of plots) {
-        section.append(el("details", { class: "row", open: plot.items.length <= 3 },
-          el("summary", { text: plot.what }), findingNode(plot)));
+        section.append(el("details", { class: "row dataset-chart", open: plot.items.length <= 3 },
+          el("summary", {}, el("span", { text: plot.what })), datasetBars(plot)));
       }
       kids.push(section);
     }

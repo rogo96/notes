@@ -139,6 +139,14 @@ h2.sec { font-size: 15px; font-weight: 650; margin: 28px 0 10px; letter-spacing:
 .row .head b { font-weight: 650; }
 .row.unread > summary { opacity: 0.6; }
 .row[open] > summary { border-bottom: 1px solid var(--grid); border-radius: 12px 12px 0 0; background: var(--surface-2); }
+.row.dataset-chart > summary { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; font-weight: 650; word-break: keep-all; overflow-wrap: anywhere; }
+.dataset-chart > summary::after { content: ""; width: 7px; height: 7px; margin: 0 4px 3px 0; border: solid var(--text-secondary); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.dataset-chart[open] > summary::after { transform: rotate(225deg); margin-bottom: 0; }
+.dataset-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.dataset-bar-row { display: grid; grid-template-columns: 5rem minmax(0, 1fr) 4.75rem; align-items: center; gap: 8px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.dataset-bar-track { background: var(--grid); border-radius: 4px; overflow: hidden; height: 10px; }
+.dataset-bar-fill { display: block; height: 100%; border-radius: inherit; background: var(--series-1); }
+.dataset-bar-value { text-align: right; font-weight: 650; }
 .body { padding: 14px 16px 16px; }
 
 .chip { display: inline-block; font-size: 12px; white-space: nowrap; background: var(--chip); color: var(--text-primary); border-radius: 6px; padding: 2px 8px; align-self: flex-start; }
